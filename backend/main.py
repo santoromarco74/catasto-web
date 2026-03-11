@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from app.config import settings
 from app.database import init_pool, close_pool
-from app.routers import auth, comuni, partite, possessori, immobili, statistiche, admin
+from app.routers import auth, comuni, partite, possessori, immobili, statistiche, admin, esportazioni, proprieta
 
 
 @asynccontextmanager
@@ -36,6 +36,8 @@ app.include_router(possessori.router,  prefix=PREFIX)
 app.include_router(immobili.router,    prefix=PREFIX)
 app.include_router(statistiche.router, prefix=PREFIX)
 app.include_router(admin.router,       prefix=PREFIX)
+app.include_router(esportazioni.router, prefix=PREFIX)
+app.include_router(proprieta.router,   prefix=PREFIX)
 
 
 @app.get("/api/health")

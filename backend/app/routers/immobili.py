@@ -1,9 +1,20 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from typing import Optional
 from app.database import get_db, get_cursor
-from app.dependencies import get_current_user
+from app.dependencies import get_current_user, require_archivista
+from pydantic import BaseModel
 
 router = APIRouter(prefix="/immobili", tags=["immobili"])
+
+
+class ImmobileCreate(BaseModel):
+    partita_id: int
+    natura: Optional[str] = None
+    localita_nome: Optional[str] = None
+    numero_mappa: Optional[str] = None
+    classe: Optional[str] = None
+    consistenza: Optional[str] = None
+    classificazione: Optional[str] = None
 
 
 @router.get("")
@@ -64,3 +75,52 @@ def ricerca_immobili(
         total = cur.fetchone()["tot"]
 
     return {"total": total, "items": [dict(r) for r in rows]}
+
+
+@router.post("", status_code=201)
+def create_immobile(body: ImmobileCreate, conn=Depends(get_db), user=Depends(require_archivista)):
+    with get_cursor(conn) as cur:
+        cur.execute(
+            """
+            INSERT INTO immobile (partita_id, natura, localita_nome, numero_mappa,
+                                  classe, consistenza, classificazione)
+            VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id
+            """,
+            (body.partita_id, body.natura, body.localita_nome, body.numero_mappa,
+             body.classe, body.consistenza, body.classificazione),
+        )
+        new_id = cur.fetchone()["id"]
+        conn.commit()
+    return {"id": new_id, **body.model_dump()}
+
+
+@router.put("/{immobile_id}")
+def update_immobile(
+    immobile_id: int,
+    body: ImmobileCreate,
+    conn=Depends(get_db),
+    user=Depends(require_archivista),
+):
+    with get_cursor(conn) as cur:
+        cur.execute(
+            """
+            UPDATE immobile SET partita_id=%s, natura=%s, localita_nome=%s,
+            numero_mappa=%s, classe=%s, consistenza=%s, classificazione=%s
+            WHERE id=%s
+            """,
+            (body.partita_id, body.natura, body.localita_nome, body.numero_mappa,
+             body.classe, body.consistenza, body.classificazione, immobile_id),
+        )
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Immobile non trovato")
+        conn.commit()
+    return {"id": immobile_id, **body.model_dump()}
+
+
+@router.delete("/{immobile_id}", status_code=204)
+def delete_immobile(immobile_id: int, conn=Depends(get_db), user=Depends(require_archivista)):
+    with get_cursor(conn) as cur:
+        cur.execute("DELETE FROM immobile WHERE id = %s", (immobile_id,))
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Immobile non trovato")
+        conn.commit()

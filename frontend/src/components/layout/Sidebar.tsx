@@ -38,7 +38,7 @@ const sections: Array<{ title: string; items: NavItem[] }> = [
       { label: 'Nuovo Comune',    to: '/inserimento/comune',    icon: <Home size={16} />,          archivistaOnly: true },
       { label: 'Nuovo Possessore',to: '/inserimento/possessore',icon: <Users size={16} />,         archivistaOnly: true },
       { label: 'Nuova Partita',   to: '/inserimento/partita',   icon: <ScrollText size={16} />,    archivistaOnly: true },
-      { label: 'Nuova Località',  to: '/inserimento/localita',  icon: <Building2 size={16} />,     archivistaOnly: true },
+      { label: 'Nuovo Immobile',   to: '/inserimento/localita',  icon: <Building2 size={16} />,     archivistaOnly: true },
       { label: 'Reg. Proprietà',  to: '/inserimento/proprieta', icon: <ClipboardList size={16} />, archivistaOnly: true },
     ],
   },

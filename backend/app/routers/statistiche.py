@@ -41,3 +41,47 @@ def dashboard_stats(conn=Depends(get_db), user=Depends(get_current_user)):
         "n_immobili": n_immobili,
         "top_comuni": top_comuni,
     }
+
+
+@router.get("/avanzate")
+def statistiche_avanzate(conn=Depends(get_db), user=Depends(get_current_user)):
+    with get_cursor(conn) as cur:
+        cur.execute(
+            """
+            SELECT stato, COUNT(*) AS totale
+            FROM partita GROUP BY stato ORDER BY totale DESC
+            """
+        )
+        per_stato = [dict(r) for r in cur.fetchall()]
+
+        cur.execute(
+            """
+            SELECT tipo, COUNT(*) AS totale
+            FROM partita GROUP BY tipo ORDER BY totale DESC
+            """
+        )
+        per_tipo = [dict(r) for r in cur.fetchall()]
+
+        cur.execute(
+            """
+            SELECT COALESCE(natura, 'Non specificata') AS natura, COUNT(*) AS totale
+            FROM immobile GROUP BY natura ORDER BY totale DESC LIMIT 15
+            """
+        )
+        per_natura = [dict(r) for r in cur.fetchall()]
+
+        cur.execute(
+            """
+            SELECT COALESCE(classificazione, 'Non specificata') AS classificazione,
+                   COUNT(*) AS totale
+            FROM immobile GROUP BY classificazione ORDER BY totale DESC LIMIT 10
+            """
+        )
+        per_classificazione = [dict(r) for r in cur.fetchall()]
+
+    return {
+        "per_stato": per_stato,
+        "per_tipo": per_tipo,
+        "per_natura": per_natura,
+        "per_classificazione": per_classificazione,
+    }

@@ -76,3 +76,67 @@ def create_possessore(
         new_id = cur.fetchone()["id"]
         conn.commit()
     return {"id": new_id, **body.model_dump()}
+
+
+@router.get("/{possessore_id}")
+def get_possessore(possessore_id: int, conn=Depends(get_db), user=Depends(get_current_user)):
+    with get_cursor(conn) as cur:
+        cur.execute(
+            """
+            SELECT pos.*, c.nome AS comune_nome
+            FROM possessore pos
+            LEFT JOIN comune c ON c.id = pos.comune_id
+            WHERE pos.id = %s
+            """,
+            (possessore_id,),
+        )
+        possessore = cur.fetchone()
+        if not possessore:
+            raise HTTPException(status_code=404, detail="Possessore non trovato")
+
+        cur.execute(
+            """
+            SELECT p.id, p.numero_partita, p.tipo, p.stato,
+                   c.nome AS comune_nome, pp.tipo_diritto, pp.quota
+            FROM partita p
+            JOIN comune c ON c.id = p.comune_id
+            JOIN possessore_partita pp ON pp.partita_id = p.id
+            WHERE pp.possessore_id = %s
+            ORDER BY c.nome, p.numero_partita
+            """,
+            (possessore_id,),
+        )
+        partite = cur.fetchall()
+
+    return {**dict(possessore), "partite": [dict(p) for p in partite]}
+
+
+@router.put("/{possessore_id}")
+def update_possessore(
+    possessore_id: int,
+    body: PossessoreCreate,
+    conn=Depends(get_db),
+    user=Depends(require_archivista),
+):
+    with get_cursor(conn) as cur:
+        cur.execute(
+            """
+            UPDATE possessore SET cognome_nome=%s, nome_completo=%s,
+            paternita=%s, comune_id=%s WHERE id=%s
+            """,
+            (body.cognome_nome, body.nome_completo, body.paternita,
+             body.comune_id, possessore_id),
+        )
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Possessore non trovato")
+        conn.commit()
+    return {"id": possessore_id, **body.model_dump()}
+
+
+@router.delete("/{possessore_id}", status_code=204)
+def delete_possessore(possessore_id: int, conn=Depends(get_db), user=Depends(require_archivista)):
+    with get_cursor(conn) as cur:
+        cur.execute("DELETE FROM possessore WHERE id = %s", (possessore_id,))
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Possessore non trovato")
+        conn.commit()

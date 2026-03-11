@@ -136,3 +136,42 @@ def create_partita(body: PartitaCreate, conn=Depends(get_db), user=Depends(requi
         new_id = cur.fetchone()["id"]
         conn.commit()
     return {"id": new_id, **body.model_dump()}
+
+
+class PartitaUpdate(BaseModel):
+    numero_partita: int
+    tipo: Optional[str] = "principale"
+    stato: Optional[str] = "attiva"
+    data_impianto: Optional[str] = None
+    note: Optional[str] = None
+
+
+@router.put("/{partita_id}")
+def update_partita(
+    partita_id: int,
+    body: PartitaUpdate,
+    conn=Depends(get_db),
+    user=Depends(require_archivista),
+):
+    with get_cursor(conn) as cur:
+        cur.execute(
+            """
+            UPDATE partita SET numero_partita=%s, tipo=%s, stato=%s,
+            data_impianto=%s, note=%s WHERE id=%s
+            """,
+            (body.numero_partita, body.tipo, body.stato,
+             body.data_impianto, body.note, partita_id),
+        )
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Partita non trovata")
+        conn.commit()
+    return {"id": partita_id, **body.model_dump()}
+
+
+@router.delete("/{partita_id}", status_code=204)
+def delete_partita(partita_id: int, conn=Depends(get_db), user=Depends(require_archivista)):
+    with get_cursor(conn) as cur:
+        cur.execute("DELETE FROM partita WHERE id = %s", (partita_id,))
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Partita non trovata")
+        conn.commit()
